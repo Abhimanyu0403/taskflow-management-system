@@ -9,12 +9,14 @@
  * - Login/logout functionality
  * - Token persistence
  * - Role-based access control support
+ * - NEW: Actual login/logout logging with IP detection
  * 
  * @author Senior Full-Stack Engineer
- * @version 1.0.0
+ * @version 1.1.0
  */
 
 import React, { createContext, useState, useContext, useEffect } from "react";
+import { logUserLogin, logUserLogout } from "../utils/userLogs";
 
 // Create the authentication context
 const AuthContext = createContext();
@@ -82,7 +84,7 @@ const AuthProvider = ({ children }) => {
   }, []);
 
   /**
-   * Handles user login
+   * Handles user login with actual logging
    * @param {string} email - User's email
    * @param {string} password - User's password (not used in mock implementation)
    * @returns {Promise<Object>} User data
@@ -91,7 +93,7 @@ const AuthProvider = ({ children }) => {
     try {
       // In a real app, this would make an API call
       // For this demo, we just update the state
-      const mockToken = "mock-jwt-token-" + Date.now();
+      const mockToken = "mock-jwt-token-" + Date.now() + "-" + Math.random().toString(36).substr(2, 9);
       const userRole = localStorage.getItem("userRole") || "user";
       
       // Store authentication data
@@ -101,6 +103,14 @@ const AuthProvider = ({ children }) => {
       
       setUser({ email });
       
+      // Log the login event with actual IP detection
+      try {
+        await logUserLogin(email, userRole, mockToken);
+        console.log("User login logged successfully");
+      } catch (logError) {
+        console.error("Failed to log user login:", logError);
+      }
+      
       return { email };
     } catch (error) {
       console.error("Login failed:", error);
@@ -109,7 +119,7 @@ const AuthProvider = ({ children }) => {
   };
 
   /**
-   * Handles user signup
+   * Handles user signup with actual logging
    * @param {string} email - User's email
    * @param {string} password - User's password
    * @param {string} role - User's role (optional)
@@ -119,7 +129,7 @@ const AuthProvider = ({ children }) => {
     try {
       // In a real app, this would make an API call
       // For this demo, we just update the state
-      const mockToken = "mock-jwt-token-" + Date.now();
+      const mockToken = "mock-jwt-token-" + Date.now() + "-" + Math.random().toString(36).substr(2, 9);
       
       // Store authentication data
       localStorage.setItem("token", mockToken);
@@ -127,6 +137,14 @@ const AuthProvider = ({ children }) => {
       localStorage.setItem("userRole", role);
       
       setUser({ email });
+      
+      // Log the signup/login event with actual IP detection
+      try {
+        await logUserLogin(email, role, mockToken);
+        console.log("User signup/login logged successfully");
+      } catch (logError) {
+        console.error("Failed to log user signup:", logError);
+      }
       
       return { email };
     } catch (error) {
@@ -136,10 +154,26 @@ const AuthProvider = ({ children }) => {
   };
 
   /**
-   * Handles user logout
+   * Handles user logout with actual logging
    * Clears authentication data and resets state
    */
   const handleLogout = () => {
+    // Get current user info before clearing
+    const currentEmail = localStorage.getItem("email");
+    const currentRole = localStorage.getItem("userRole");
+    const currentToken = localStorage.getItem("token");
+    
+    // Log the logout event with actual IP detection
+    if (currentEmail && currentToken) {
+      logUserLogout(currentEmail, currentRole, currentToken)
+        .then(() => {
+          console.log("User logout logged successfully");
+        })
+        .catch((logError) => {
+          console.error("Failed to log user logout:", logError);
+        });
+    }
+    
     // Clear all auth-related data from localStorage
     localStorage.removeItem("token");
     localStorage.removeItem("userRole");
