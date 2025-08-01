@@ -88,23 +88,51 @@ const AuthProvider = ({ children }) => {
    * @returns {Promise<Object>} User data
    */
   const login = async (email, password) => {
-    // In a real app, this would make an API call
-    // For this demo, we just update the state
-    setUser({ email });
-    return { email };
+    try {
+      // In a real app, this would make an API call
+      // For this demo, we just update the state
+      const mockToken = "mock-jwt-token-" + Date.now();
+      const userRole = localStorage.getItem("userRole") || "user";
+      
+      // Store authentication data
+      localStorage.setItem("token", mockToken);
+      localStorage.setItem("email", email);
+      localStorage.setItem("userRole", userRole);
+      
+      setUser({ email });
+      
+      return { email };
+    } catch (error) {
+      console.error("Login failed:", error);
+      throw error;
+    }
   };
 
   /**
    * Handles user signup
    * @param {string} email - User's email
    * @param {string} password - User's password
+   * @param {string} role - User's role (optional)
    * @returns {Promise<Object>} User data
    */
-  const signup = async (email, password) => {
-    // In a real app, this would make an API call
-    // For this demo, we just update the state
-    setUser({ email });
-    return { email };
+  const signup = async (email, password, role = "user") => {
+    try {
+      // In a real app, this would make an API call
+      // For this demo, we just update the state
+      const mockToken = "mock-jwt-token-" + Date.now();
+      
+      // Store authentication data
+      localStorage.setItem("token", mockToken);
+      localStorage.setItem("email", email);
+      localStorage.setItem("userRole", role);
+      
+      setUser({ email });
+      
+      return { email };
+    } catch (error) {
+      console.error("Signup failed:", error);
+      throw error;
+    }
   };
 
   /**

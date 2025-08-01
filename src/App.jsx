@@ -86,6 +86,28 @@ const ProtectedRoute = ({ children, requiredRole }) => {
 };
 
 /**
+ * Public Route Component
+ * 
+ * Redirects authenticated users to their appropriate dashboard
+ * 
+ * @param {Object} props - Component props
+ * @param {React.ReactNode} props.children - Child components to render when not authenticated
+ */
+const PublicRoute = ({ children }) => {
+  const { user } = useAuth();
+  
+  // If user is authenticated, redirect to appropriate dashboard
+  if (user) {
+    const userRole = localStorage.getItem("userRole");
+    const redirectPath = userRole === "admin" ? "/admin/dashboard" : "/user/dashboard";
+    return <Navigate to={redirectPath} replace />;
+  }
+  
+  // User is not authenticated, show the public component
+  return children;
+};
+
+/**
  * Main App Component
  * 
  * Defines the application's routing structure and wraps the app with necessary providers.
@@ -100,12 +122,47 @@ function App() {
             
             <main className="flex-grow">
               <Routes>
-                {/* Public Routes */}
-                <Route path="/" element={<Landing />} />
-                <Route path="/login" element={<Login />} />
-                <Route path="/signup" element={<Signup />} />
-                <Route path="/forgot-password" element={<ForgotPassword />} />
-                <Route path="/reset-password" element={<ResetPassword />} />
+                {/* Public Routes - Only accessible when NOT logged in */}
+                <Route 
+                  path="/" 
+                  element={
+                    <PublicRoute>
+                      <Landing />
+                    </PublicRoute>
+                  } 
+                />
+                <Route 
+                  path="/login" 
+                  element={
+                    <PublicRoute>
+                      <Login />
+                    </PublicRoute>
+                  } 
+                />
+                <Route 
+                  path="/signup" 
+                  element={
+                    <PublicRoute>
+                      <Signup />
+                    </PublicRoute>
+                  } 
+                />
+                <Route 
+                  path="/forgot-password" 
+                  element={
+                    <PublicRoute>
+                      <ForgotPassword />
+                    </PublicRoute>
+                  } 
+                />
+                <Route 
+                  path="/reset-password" 
+                  element={
+                    <PublicRoute>
+                      <ResetPassword />
+                    </PublicRoute>
+                  } 
+                />
                 
                 {/* Protected Admin Routes */}
                 <Route 
