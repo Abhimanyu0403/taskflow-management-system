@@ -8,6 +8,8 @@ import "react-toastify/dist/ReactToastify.css";
 import UserSidebar from "./UserSidebar";
 import Column from "./Column";
 import SortableItem from "./SortableItem";
+import TaskFilterBar from "../../components/tasks/TaskFilterBar";
+import { filterTasks } from "../../utils/taskFilters";
 import notificationSound from "./notification.mp3";
 
 const UserDashboard = () => {
@@ -17,6 +19,13 @@ const UserDashboard = () => {
     Completed: [],
   });
 
+  const [filteredTasks, setFilteredTasks] = useState({
+    "To Do": [],
+    "In Progress": [],
+    Completed: [],
+  });
+
+  const [filters, setFilters] = useState({ status: 'all', search: '' });
   const [notes, setNotes] = useState(localStorage.getItem("notes") || "");
   const audioRef = useRef(new Audio(notificationSound));
 
@@ -33,12 +42,32 @@ const UserDashboard = () => {
       Completed: storedTasks.filter((task) => task.progress > 80),
     };
     setTasks(categorizedTasks);
+    setFilteredTasks(categorizedTasks);
     checkDeadlines(storedTasks);
   }, []);
 
   useEffect(() => {
     localStorage.setItem("notes", notes);
   }, [notes]);
+
+  /**
+   * Handle filter changes for Kanban board
+   * 
+   * @param {Object} newFilters - New filter criteria
+   */
+  const handleFilterChange = (newFilters) => {
+    setFilters(newFilters);
+    
+    // Apply filters to each column
+    const filtered = {};
+    Object.keys(tasks).forEach(columnKey => {
+      const columnTasks = tasks[columnKey];
+      const filteredColumnTasks = filterTasks(columnTasks, newFilters);
+      filtered[columnKey] = filteredColumnTasks;
+    });
+    
+    setFilteredTasks(filtered);
+  };
 
   const checkDeadlines = (tasks) => {
     const today = new Date().toISOString().split("T")[0];
@@ -95,14 +124,21 @@ const UserDashboard = () => {
       {
         label: "Number of Tasks",
         data: [
-          tasks["To Do"].length,
-          tasks["In Progress"].length,
-          tasks.Completed.length,
+          filteredTasks["To Do"].length,
+          filteredTasks["In Progress"].length,
+          filteredTasks.Completed.length,
         ],
         backgroundColor: ["#FF6384", "#FFCE56", "#36A2EB"],
       },
     ],
   };
+
+  // Get all tasks for filtering
+  const allTasks = [
+    ...tasks["To Do"],
+    ...tasks["In Progress"], 
+    ...tasks["Completed"]
+  ];
 
   return (
     <div className="flex min-h-screen bg-gradient-to-br from-blue-100 to-gray-100">
@@ -114,14 +150,23 @@ const UserDashboard = () => {
         </h2>
         <ToastContainer position="top-right" autoClose={5000} hideProgressBar />
 
+        {/* Task Filter Bar */}
+        <div className="mb-6">
+          <TaskFilterBar
+            tasks={allTasks}
+            onFilterChange={handleFilterChange}
+            placeholder="Search tasks across all columns..."
+          />
+        </div>
+
         {/* Kanban Board */}
         <div className="glassmorphism p-4 rounded-xl shadow-lg bg-gradient-to-br from-white/30 to-white/10 backdrop-blur-lg border border-white/20">
           <DndContext collisionDetection={closestCorners} onDragEnd={handleDragEnd}>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {Object.keys(tasks).map((columnKey) => (
+              {Object.keys(filteredTasks).map((columnKey) => (
                 <Column key={columnKey} title={columnKey} id={columnKey} className="w-[280px]">
-                  <SortableContext items={tasks[columnKey].map((task) => task.id)} strategy={verticalListSortingStrategy}>
-                    {tasks[columnKey].map((task) => (
+                  <SortableContext items={filteredTasks[columnKey].map((task) => task.id)} strategy={verticalListSortingStrategy}>
+                    {filteredTasks[columnKey].map((task) => (
                       <SortableItem key={task.id} id={task.id} task={task} />
                     ))}
                   </SortableContext>

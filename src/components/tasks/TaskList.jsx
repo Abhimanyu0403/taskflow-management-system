@@ -10,13 +10,16 @@
  * - Provides task editing capability with validation
  * - Implements localStorage for persistent storage and cross-component data sharing
  * - Includes loading, error, and empty states with appropriate UI feedback
+ * - NEW: Integrated search and filter functionality
  * 
  * @author Senior Full-Stack Engineer
- * @version 1.1.0
+ * @version 1.2.0
  */
 
 import React, { useState, useEffect } from 'react';
 import { FaCheck, FaEdit, FaSpinner, FaExclamationTriangle, FaCalendarAlt, FaFlag } from 'react-icons/fa';
+import TaskFilterBar from './TaskFilterBar';
+import { filterTasks } from '../../utils/taskFilters';
 
 const TaskList = () => {
   // State management with proper initialization
@@ -26,6 +29,7 @@ const TaskList = () => {
   const [error, setError] = useState(null);
   const [editingTask, setEditingTask] = useState(null);
   const [editForm, setEditForm] = useState({ title: '', description: '' });
+  const [filters, setFilters] = useState({ status: 'all', search: '' });
 
   /**
    * Load tasks from localStorage or initialize with mock data
@@ -127,6 +131,17 @@ const TaskList = () => {
   }, []);
 
   /**
+   * Apply filters to tasks
+   * 
+   * @param {Object} newFilters - New filter criteria
+   */
+  const handleFilterChange = (newFilters) => {
+    setFilters(newFilters);
+    const filtered = filterTasks(tasks, newFilters);
+    setFilteredTasks(filtered);
+  };
+
+  /**
    * Toggle task completion status
    * Updates both component state and localStorage
    * 
@@ -145,7 +160,10 @@ const TaskList = () => {
     
     // Update local state
     setTasks(updatedTasks);
-    setFilteredTasks(updatedTasks);
+    
+    // Re-apply filters to updated tasks
+    const filtered = filterTasks(updatedTasks, filters);
+    setFilteredTasks(filtered);
     
     // Persist to localStorage for cross-component sharing
     localStorage.setItem('tasks', JSON.stringify(updatedTasks));
@@ -210,7 +228,10 @@ const TaskList = () => {
     
     // Update local state
     setTasks(updatedTasks);
-    setFilteredTasks(updatedTasks);
+    
+    // Re-apply filters to updated tasks
+    const filtered = filterTasks(updatedTasks, filters);
+    setFilteredTasks(filtered);
     setEditingTask(null);
     
     // Persist to localStorage for cross-component sharing
@@ -310,125 +331,155 @@ const TaskList = () => {
     <div className="bg-white p-4 rounded-lg shadow max-h-96 overflow-y-auto">
       <h3 className="text-lg font-semibold mb-4 text-gray-800 border-b pb-2">Your Tasks</h3>
       
+      {/* Task Filter Bar */}
+      <div className="mb-4">
+        <TaskFilterBar
+          tasks={tasks}
+          onFilterChange={handleFilterChange}
+          className="mb-4"
+          placeholder="Search your tasks..."
+        />
+      </div>
+
+      {/* Results count */}
+      <div className="mb-3 text-sm text-gray-500">
+        Showing {filteredTasks.length} of {tasks.length} tasks
+      </div>
+      
       <ul className="space-y-3" aria-label="Task list">
-        {filteredTasks.map((task) => (
-          <li key={task._id} className="border-b pb-3">
-            {editingTask === task._id ? (
-              // Edit form
-              <div className="space-y-2">
-                <label htmlFor={`title-${task._id}`} className="sr-only">Task title</label>
-                <input
-                  id={`title-${task._id}`}
-                  type="text"
-                  name="title"
-                  value={editForm.title}
-                  onChange={handleInputChange}
-                  className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                  placeholder="Task title"
-                />
-                
-                <label htmlFor={`description-${task._id}`} className="sr-only">Task description</label>
-                <textarea
-                  id={`description-${task._id}`}
-                  name="description"
-                  value={editForm.description}
-                  onChange={handleInputChange}
-                  className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                  placeholder="Task description"
-                  rows="2"
-                ></textarea>
-                
-                <div className="flex justify-end space-x-2">
-                  <button
-                    onClick={() => cancelEditing()}
-                    className="px-3 py-1 bg-gray-200 text-gray-700 rounded hover:bg-gray-300 transition-colors"
-                    aria-label="Cancel editing"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={() => saveTask(task._id)}
-                    className="px-3 py-1 bg-blue-500 text-white rounded hover:bg-blue-600 transition-colors"
-                    aria-label="Save task"
-                  >
-                    Save
-                  </button>
-                </div>
-              </div>
-            ) : (
-              // Task display
-              <div>
-                <div className="flex justify-between items-start">
-                  <h4 className={`font-medium ${task.status === 'complete' ? 'line-through text-gray-500' : 'text-gray-800'}`}>
-                    {task.title}
-                  </h4>
-                  <div className="flex space-x-2">
+        {filteredTasks.length === 0 ? (
+          <li className="text-center py-4 text-gray-500">
+            <p>No tasks match your filters</p>
+            <button
+              className="mt-2 px-4 py-2 text-sm text-blue-600 hover:text-blue-800"
+              onClick={() => {
+                const resetFilters = { status: 'all', search: '' };
+                handleFilterChange(resetFilters);
+              }}
+            >
+              Reset Filters
+            </button>
+          </li>
+        ) : (
+          filteredTasks.map((task) => (
+            <li key={task._id} className="border-b pb-3">
+              {editingTask === task._id ? (
+                // Edit form
+                <div className="space-y-2">
+                  <label htmlFor={`title-${task._id}`} className="sr-only">Task title</label>
+                  <input
+                    id={`title-${task._id}`}
+                    type="text"
+                    name="title"
+                    value={editForm.title}
+                    onChange={handleInputChange}
+                    className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    placeholder="Task title"
+                  />
+                  
+                  <label htmlFor={`description-${task._id}`} className="sr-only">Task description</label>
+                  <textarea
+                    id={`description-${task._id}`}
+                    name="description"
+                    value={editForm.description}
+                    onChange={handleInputChange}
+                    className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    placeholder="Task description"
+                    rows="2"
+                  ></textarea>
+                  
+                  <div className="flex justify-end space-x-2">
                     <button
-                      onClick={() => handleStatusChange(task._id)}
-                      className={`p-1 rounded ${
-                        task.status === 'complete' 
-                          ? 'bg-green-100 text-green-600' 
-                          : 'bg-gray-100 text-gray-600'
-                      } hover:opacity-80 transition-opacity`}
-                      title={task.status === 'complete' ? 'Mark as incomplete' : 'Mark as complete'}
-                      aria-label={task.status === 'complete' ? 'Mark as incomplete' : 'Mark as complete'}
+                      onClick={() => cancelEditing()}
+                      className="px-3 py-1 bg-gray-200 text-gray-700 rounded hover:bg-gray-300 transition-colors"
+                      aria-label="Cancel editing"
                     >
-                      <FaCheck aria-hidden="true" />
+                      Cancel
                     </button>
                     <button
-                      onClick={() => startEditing(task)}
-                      className="p-1 rounded bg-blue-100 text-blue-600 hover:opacity-80 transition-opacity"
-                      title="Edit task"
-                      aria-label="Edit task"
+                      onClick={() => saveTask(task._id)}
+                      className="px-3 py-1 bg-blue-500 text-white rounded hover:bg-blue-600 transition-colors"
+                      aria-label="Save task"
                     >
-                      <FaEdit aria-hidden="true" />
+                      Save
                     </button>
                   </div>
                 </div>
-                
-                <p className={`text-sm mt-1 ${task.status === 'complete' ? 'text-gray-400' : 'text-gray-600'}`}>
-                  {task.description}
-                </p>
-                
-                <div className="mt-2 flex flex-wrap gap-2 justify-between items-center">
-                  <div className="flex flex-wrap gap-2">
-                    <span 
-                      className={`text-xs px-2 py-1 rounded flex items-center ${
-                        task.status === 'complete' 
-                          ? 'bg-green-100 text-green-800' 
-                          : 'bg-yellow-100 text-yellow-800'
-                      }`}
-                      aria-label={`Status: ${task.status}`}
-                    >
-                      <FaCheck className="mr-1" aria-hidden="true" />
-                      {task.status === 'complete' ? 'Complete' : 'Incomplete'}
-                    </span>
-                    
-                    {task.priority && (
-                      <span 
-                        className={`text-xs px-2 py-1 rounded flex items-center ${getPriorityClasses(task.priority)}`}
-                        aria-label={`Priority: ${task.priority}`}
+              ) : (
+                // Task display
+                <div>
+                  <div className="flex justify-between items-start">
+                    <h4 className={`font-medium ${task.status === 'complete' ? 'line-through text-gray-500' : 'text-gray-800'}`}>
+                      {task.title}
+                    </h4>
+                    <div className="flex space-x-2">
+                      <button
+                        onClick={() => handleStatusChange(task._id)}
+                        className={`p-1 rounded ${
+                          task.status === 'complete' 
+                            ? 'bg-green-100 text-green-600' 
+                            : 'bg-gray-100 text-gray-600'
+                        } hover:opacity-80 transition-opacity`}
+                        title={task.status === 'complete' ? 'Mark as incomplete' : 'Mark as complete'}
+                        aria-label={task.status === 'complete' ? 'Mark as incomplete' : 'Mark as complete'}
                       >
-                        <FaFlag className="mr-1" aria-hidden="true" />
-                        {task.priority}
+                        <FaCheck aria-hidden="true" />
+                      </button>
+                      <button
+                        onClick={() => startEditing(task)}
+                        className="p-1 rounded bg-blue-100 text-blue-600 hover:opacity-80 transition-opacity"
+                        title="Edit task"
+                        aria-label="Edit task"
+                      >
+                        <FaEdit aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                  
+                  <p className={`text-sm mt-1 ${task.status === 'complete' ? 'text-gray-400' : 'text-gray-600'}`}>
+                    {task.description}
+                  </p>
+                  
+                  <div className="mt-2 flex flex-wrap gap-2 justify-between items-center">
+                    <div className="flex flex-wrap gap-2">
+                      <span 
+                        className={`text-xs px-2 py-1 rounded flex items-center ${
+                          task.status === 'complete' 
+                            ? 'bg-green-100 text-green-800' 
+                            : 'bg-yellow-100 text-yellow-800'
+                        }`}
+                        aria-label={`Status: ${task.status}`}
+                      >
+                        <FaCheck className="mr-1" aria-hidden="true" />
+                        {task.status === 'complete' ? 'Complete' : 'Incomplete'}
+                      </span>
+                      
+                      {task.priority && (
+                        <span 
+                          className={`text-xs px-2 py-1 rounded flex items-center ${getPriorityClasses(task.priority)}`}
+                          aria-label={`Priority: ${task.priority}`}
+                        >
+                          <FaFlag className="mr-1" aria-hidden="true" />
+                          {task.priority}
+                        </span>
+                      )}
+                    </div>
+                    
+                    {task.dueDate && (
+                      <span 
+                        className="text-xs text-gray-500 flex items-center"
+                        title={`Due date: ${new Date(task.dueDate).toLocaleString()}`}
+                      >
+                        <FaCalendarAlt className="mr-1" aria-hidden="true" />
+                        {formatDate(task.dueDate)}
                       </span>
                     )}
                   </div>
-                  
-                  {task.dueDate && (
-                    <span 
-                      className="text-xs text-gray-500 flex items-center"
-                      title={`Due date: ${new Date(task.dueDate).toLocaleString()}`}
-                    >
-                      <FaCalendarAlt className="mr-1" aria-hidden="true" />
-                      {formatDate(task.dueDate)}
-                    </span>
-                  )}
                 </div>
-              </div>
-            )}
-          </li>
-        ))}
+              )}
+            </li>
+          ))
+        )}
       </ul>
     </div>
   );
